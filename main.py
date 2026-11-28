@@ -2,330 +2,341 @@ import pygame
 import random
 import os
 import sys
+import asyncio
 
 from game.jogador import Jogador
 from game.celula import Celula
 from game.inimigo import Inimigo
 from game.disparo import Disparo
 
-pasta_jogo = getattr(
-    sys,
-    "_MEIPASS",
-    os.path.dirname(os.path.abspath(__file__))
-)
-os.chdir(pasta_jogo)
+if sys.platform != "emscripten":
 
-pygame.init()
+    pasta_jogo = getattr(
+        sys,
+        "_MEIPASS",
+        os.path.dirname(os.path.abspath(__file__))
+    )
 
-som_morte = pygame.mixer.Sound("assets/sounds/death.mp3")
-som_morte.set_volume(0.5)
+    os.chdir(pasta_jogo)
 
-som_tiro = pygame.mixer.Sound("assets/sounds/tiro.mp3")
-som_tiro.set_volume(0.3)
+async def main():
 
-som_item = pygame.mixer.Sound("assets/sounds/item.mp3")
-som_item.set_volume(0.4)
+    pygame.init()
 
-fonte_pontos = pygame.font.Font(None, 20)
+    som_morte = pygame.mixer.Sound("assets/sounds/death.ogg")
+    som_morte.set_volume(0.5)
 
-LARGURA = 800
-ALTURA = 600
+    som_tiro = pygame.mixer.Sound("assets/sounds/tiro.ogg")
+    som_tiro.set_volume(0.3)
 
-FUNDO = (15, 15, 18)
-CORAL = (253, 161, 97)
+    som_item = pygame.mixer.Sound("assets/sounds/item.ogg")
+    som_item.set_volume(0.4)
 
-tela = pygame.display.set_mode((LARGURA, ALTURA))
-pygame.display.set_caption("SOLAR FOX (Atari 2600) | Unofficial Fan Remake by @leodavi3d | IFRJ 2026.2")
+    fonte_pontos = pygame.font.Font(None, 20)
 
-imagem_vida = pygame.image.load("assets/images/vida.png").convert_alpha()
+    LARGURA = 800
+    ALTURA = 600
 
-relogio = pygame.time.Clock()
+    FUNDO = (15, 15, 18)
+    CORAL = (253, 161, 97)
 
-jogador = Jogador(0, 0)
+    tela = pygame.display.set_mode((LARGURA, ALTURA))
+    pygame.display.set_caption("SOLAR FOX (Atari 2600) | Unofficial Fan Remake by @leodavi3d | IFRJ 2026.2")
 
-jogador.x = (LARGURA - jogador.largura) // 2
-jogador.y = (ALTURA - jogador.altura) // 2
+    imagem_vida = pygame.image.load("assets/images/vida.png").convert_alpha()
 
-celulas = []
+    relogio = pygame.time.Clock()
 
-modelo = Celula(0, 0)
+    jogador = Jogador(0, 0)
 
-distancia_x = 65
-distancia_y = 55
+    jogador.x = (LARGURA - jogador.largura) // 2
+    jogador.y = (ALTURA - jogador.altura) // 2
 
-inicio_x = (LARGURA - (5 * distancia_x + modelo.largura)) // 2
-inicio_y = (ALTURA - (6 * distancia_y + modelo.altura)) // 2
+    celulas = []
 
-colunas_por_linha = [
-    [1, 2, 3, 4],
-    [0, 1, 2, 3, 4, 5],
-    [0, 1, 4, 5],
-    [0, 1, 4, 5],
-    [0, 1, 4, 5],
-    [0, 1, 2, 3, 4, 5],
-    [1, 2, 3, 4]
-]
+    modelo = Celula(0, 0)
 
-for linha in range(len(colunas_por_linha)):
+    distancia_x = 65
+    distancia_y = 55
 
-    for coluna in colunas_por_linha[linha]:
+    inicio_x = (LARGURA - (5 * distancia_x + modelo.largura)) // 2
+    inicio_y = (ALTURA - (6 * distancia_y + modelo.altura)) // 2
 
-        x = inicio_x + coluna * distancia_x
-        y = inicio_y + linha * distancia_y
+    colunas_por_linha = [
+        [1, 2, 3, 4],
+        [0, 1, 2, 3, 4, 5],
+        [0, 1, 4, 5],
+        [0, 1, 4, 5],
+        [0, 1, 4, 5],
+        [0, 1, 2, 3, 4, 5],
+        [1, 2, 3, 4]
+    ]
 
-        nova_celula = Celula(x, y)
+    for linha in range(len(colunas_por_linha)):
 
-        celulas.append(nova_celula)
+        for coluna in colunas_por_linha[linha]:
 
-inimigo_topo = Inimigo(100, 65, "inimigo-topo.png", 1)
-inimigo_baixo = Inimigo(600, 0, "inimigo-baixo.png", -1)
-inimigo_baixo.y = ALTURA - inimigo_baixo.altura - 40
+            x = inicio_x + coluna * distancia_x
+            y = inicio_y + linha * distancia_y
 
-disparos = []
+            nova_celula = Celula(x, y)
 
-vidas = 3
-protecao = 0
-pontos = 0
+            celulas.append(nova_celula)
 
-estado = "inicio"
-contador_impacto = 0
+    inimigo_topo = Inimigo(100, 65, "inimigo-topo.png", 1)
+    inimigo_baixo = Inimigo(600, 0, "inimigo-baixo.png", -1)
+    inimigo_baixo.y = ALTURA - inimigo_baixo.altura - 40
 
-fonte_mensagem = pygame.font.Font(None, 48)
+    disparos = []
 
-jogando = True
+    vidas = 3
+    protecao = 0
+    pontos = 0
 
-while jogando:
+    estado = "inicio"
+    contador_impacto = 0
 
-    for evento in pygame.event.get():
-        if evento.type == pygame.QUIT:
-            jogando = False
+    fonte_mensagem = pygame.font.Font(None, 48)
 
-        if evento.type == pygame.KEYDOWN:
+    jogando = True
 
-            if evento.key == pygame.K_RETURN and estado in ("inicio", "fim", "vitoria"):
+    while jogando:
 
-                jogador = Jogador(0, 0)
+        for evento in pygame.event.get():
+            if evento.type == pygame.QUIT:
+                jogando = False
 
-                jogador.x = (LARGURA - jogador.largura) // 2
-                jogador.y = (ALTURA - jogador.altura) // 2
+            if evento.type == pygame.KEYDOWN:
 
-                celulas = []
+                if evento.key == pygame.K_RETURN and estado in ("inicio", "fim", "vitoria"):
 
-                for linha in range(len(colunas_por_linha)):
+                    jogador = Jogador(0, 0)
 
-                    for coluna in colunas_por_linha[linha]:
-                        x = inicio_x + coluna * distancia_x
-                        y = inicio_y + linha * distancia_y
+                    jogador.x = (LARGURA - jogador.largura) // 2
+                    jogador.y = (ALTURA - jogador.altura) // 2
 
-                        nova_celula = Celula(x, y)
-                        celulas.append(nova_celula)
+                    celulas = []
 
-                inimigo_topo = Inimigo(
-                    100, 65, "inimigo-topo.png", 1
-                )
+                    for linha in range(len(colunas_por_linha)):
 
-                inimigo_baixo = Inimigo(
-                    600, 0, "inimigo-baixo.png", -1
-                )
+                        for coluna in colunas_por_linha[linha]:
+                            x = inicio_x + coluna * distancia_x
+                            y = inicio_y + linha * distancia_y
 
-                inimigo_baixo.y = ALTURA - inimigo_baixo.altura - 40
+                            nova_celula = Celula(x, y)
+                            celulas.append(nova_celula)
 
-                disparos = []
+                    inimigo_topo = Inimigo(
+                        100, 65, "inimigo-topo.png", 1
+                    )
 
-                pontos = 0
-                vidas = 3
-                protecao = 0
-                contador_impacto = 0
+                    inimigo_baixo = Inimigo(
+                        600, 0, "inimigo-baixo.png", -1
+                    )
 
-                estado = "jogando"
+                    inimigo_baixo.y = ALTURA - inimigo_baixo.altura - 40
 
-    if estado == "atingido":
+                    disparos = []
 
-        contador_impacto = contador_impacto - 1
+                    pontos = 0
+                    vidas = 3
+                    protecao = 0
+                    contador_impacto = 0
 
-        if contador_impacto <= 0:
+                    estado = "jogando"
 
-            if vidas <= 0:
-                estado = "fim"
+        if estado == "atingido":
 
-            else:
-                estado = "jogando"
+            contador_impacto = contador_impacto - 1
 
-    if estado == "jogando":
+            if contador_impacto <= 0:
 
-        teclas = pygame.key.get_pressed()
-        jogador.Mover(teclas, LARGURA, ALTURA)
+                if vidas <= 0:
+                    estado = "fim"
 
-        retangulo_jogador = pygame.Rect(jogador.x, jogador.y, jogador.largura, jogador.altura)
+                else:
+                    estado = "jogando"
 
-        for celula in celulas[:]:
-            celula.Animar()
-            retangulo_celula = pygame.Rect(celula.x, celula.y, celula.largura, celula.altura)
+        if estado == "jogando":
 
-            if retangulo_jogador.colliderect(retangulo_celula):
-                celulas.remove(celula)
-                pontos = pontos + 100
-                som_item.play()
+            teclas = pygame.key.get_pressed()
+            jogador.Mover(teclas, LARGURA, ALTURA)
 
-        inimigo_topo.Mover(LARGURA)
-        inimigo_baixo.Mover(LARGURA)
+            retangulo_jogador = pygame.Rect(jogador.x, jogador.y, jogador.largura, jogador.altura)
 
-        if random.randint(1, 60) == 1:
+            for celula in celulas[:]:
+                celula.Animar()
+                retangulo_celula = pygame.Rect(celula.x, celula.y, celula.largura, celula.altura)
 
-            x = inimigo_topo.x + inimigo_topo.largura // 2
-            y = inimigo_topo.y + inimigo_topo.altura
+                if retangulo_jogador.colliderect(retangulo_celula):
+                    celulas.remove(celula)
+                    pontos = pontos + 100
+                    som_item.play()
 
-            novo_disparo = Disparo(x, y, "disparo1.png", 6)
+            inimigo_topo.Mover(LARGURA)
+            inimigo_baixo.Mover(LARGURA)
 
-            disparos.append(novo_disparo)
+            if random.randint(1, 60) == 1:
 
-            som_tiro.play()
+                x = inimigo_topo.x + inimigo_topo.largura // 2
+                y = inimigo_topo.y + inimigo_topo.altura
 
-        if random.randint(1, 60) == 1:
+                novo_disparo = Disparo(x, y, "disparo1.png", 6)
 
-            x = inimigo_baixo.x + inimigo_baixo.largura // 2
-            y = inimigo_baixo.y
+                disparos.append(novo_disparo)
 
-            novo_disparo = Disparo(x, y, "disparo2.png", -6)
+                som_tiro.play()
 
-            novo_disparo.y = inimigo_baixo.y - novo_disparo.altura
+            if random.randint(1, 60) == 1:
 
-            disparos.append(novo_disparo)
+                x = inimigo_baixo.x + inimigo_baixo.largura // 2
+                y = inimigo_baixo.y
 
-            som_tiro.play()
+                novo_disparo = Disparo(x, y, "disparo2.png", -6)
 
-        for disparo in disparos[:]:
+                novo_disparo.y = inimigo_baixo.y - novo_disparo.altura
 
-            disparo.Mover()
+                disparos.append(novo_disparo)
 
-            if disparo.y > ALTURA or disparo.y + disparo.altura < 0:
+                som_tiro.play()
 
-                disparos.remove(disparo)
+            for disparo in disparos[:]:
 
-        retangulo_jogador = pygame.Rect(
-            jogador.x,
-            jogador.y,
-            jogador.largura,
-            jogador.altura
-        )
+                disparo.Mover()
 
-        for disparo in disparos[:]:
+                if disparo.y > ALTURA or disparo.y + disparo.altura < 0:
 
-            retangulo_disparo = pygame.Rect(
-                disparo.x,
-                disparo.y,
-                disparo.largura,
-                disparo.altura
+                    disparos.remove(disparo)
+
+            retangulo_jogador = pygame.Rect(
+                jogador.x,
+                jogador.y,
+                jogador.largura,
+                jogador.altura
             )
 
-            if retangulo_jogador.colliderect(retangulo_disparo):
+            for disparo in disparos[:]:
 
-                disparos.remove(disparo)
+                retangulo_disparo = pygame.Rect(
+                    disparo.x,
+                    disparo.y,
+                    disparo.largura,
+                    disparo.altura
+                )
 
-                if protecao == 0 and vidas > 0:
+                if retangulo_jogador.colliderect(retangulo_disparo):
 
-                    vidas = vidas - 1
-                    protecao = 90
-                    estado = "atingido"
-                    contador_impacto = 120
-                    som_morte.play()
+                    disparos.remove(disparo)
 
-        if estado == "jogando" and len(celulas) == 0:
-            estado = "vitoria"
+                    if protecao == 0 and vidas > 0:
 
-    if protecao > 0:
-        protecao = protecao - 1
+                        vidas = vidas - 1
+                        protecao = 90
+                        estado = "atingido"
+                        contador_impacto = 120
+                        som_morte.play()
 
-    if estado == "atingido" and (contador_impacto // 10) % 2 == 0:
-        tela.fill(CORAL)
+            if estado == "jogando" and len(celulas) == 0:
+                estado = "vitoria"
 
-    else:
-        tela.fill(FUNDO)
+        if protecao > 0:
+            protecao = protecao - 1
 
-    jogador.Exibir(tela)
+        if estado == "atingido" and (contador_impacto // 10) % 2 == 0:
+            tela.fill(CORAL)
 
-    inimigo_topo.Exibir(tela)
-    inimigo_baixo.Exibir(tela)
+        else:
+            tela.fill(FUNDO)
 
-    for celula in celulas:
-        celula.Exibir(tela)
+        jogador.Exibir(tela)
 
-    for disparo in disparos:
-        disparo.Exibir(tela)
+        inimigo_topo.Exibir(tela)
+        inimigo_baixo.Exibir(tela)
 
-    texto_pontos = fonte_pontos.render(
-        str(pontos).zfill(6),
-        False,
-        (255, 220, 120)
-    )
+        for celula in celulas:
+            celula.Exibir(tela)
 
-    texto_pontos = pygame.transform.scale(
-        texto_pontos,
-        (texto_pontos.get_width() * 3,
-         texto_pontos.get_height() * 3)
-    )
+        for disparo in disparos:
+            disparo.Exibir(tela)
 
-    posicao_pontos = texto_pontos.get_rect(
-        midtop=(LARGURA // 2, 15)
-    )
-
-    tela.blit(texto_pontos, posicao_pontos)
-
-    for i in range(vidas - 1):
-
-        x = LARGURA - 30 - (2 - i) * (imagem_vida.get_width() + 10)
-        y = ALTURA - imagem_vida.get_height() - 20
-        tela.blit(imagem_vida, (x, y))
-
-    if estado == "inicio":
-
-            if (pygame.time.get_ticks() // 500) % 2 == 0:
-                mensagem = "PRESSIONE ENTER PARA INICIAR"
-
-            else:
-                mensagem = ""
-
-    elif estado == "fim":
-        mensagem = "GAME OVER"
-
-    elif estado == "vitoria":
-        mensagem = "VOCE VENCEU!"
-
-    else:
-        mensagem = ""
-
-    if mensagem != "":
-
-        texto_mensagem = fonte_mensagem.render(
-            mensagem,
+        texto_pontos = fonte_pontos.render(
+            str(pontos).zfill(6),
             False,
             (255, 220, 120)
         )
 
-        posicao = texto_mensagem.get_rect(
-            center=(LARGURA // 2, ALTURA // 2)
+        texto_pontos = pygame.transform.scale(
+            texto_pontos,
+            (texto_pontos.get_width() * 3,
+            texto_pontos.get_height() * 3)
         )
 
-        tela.blit(texto_mensagem, posicao)
+        posicao_pontos = texto_pontos.get_rect(
+            midtop=(LARGURA // 2, 15)
+        )
 
-    texto_rack = fonte_pontos.render(
-        "RACK 1",
-        False,
-        (255, 220, 120)
-    )
+        tela.blit(texto_pontos, posicao_pontos)
 
-    texto_rack = pygame.transform.scale(
-        texto_rack,
-        (texto_rack.get_width() * 3,
-         texto_rack.get_height() * 3)
-    )
+        for i in range(vidas - 1):
 
-    tela.blit(
-        texto_rack,
-        (20, ALTURA - texto_rack.get_height() - 20)
-    )
+            x = LARGURA - 30 - (2 - i) * (imagem_vida.get_width() + 10)
+            y = ALTURA - imagem_vida.get_height() - 20
+            tela.blit(imagem_vida, (x, y))
 
-    pygame.display.update()
-    relogio.tick(60)
+        if estado == "inicio":
 
-pygame.quit()
+                if (pygame.time.get_ticks() // 500) % 2 == 0:
+                    mensagem = "PRESSIONE ENTER PARA INICIAR"
+
+                else:
+                    mensagem = ""
+
+        elif estado == "fim":
+            mensagem = "GAME OVER"
+
+        elif estado == "vitoria":
+            mensagem = "VOCE VENCEU!"
+
+        else:
+            mensagem = ""
+
+        if mensagem != "":
+
+            texto_mensagem = fonte_mensagem.render(
+                mensagem,
+                False,
+                (255, 220, 120)
+            )
+
+            posicao = texto_mensagem.get_rect(
+                center=(LARGURA // 2, ALTURA // 2)
+            )
+
+            tela.blit(texto_mensagem, posicao)
+
+        texto_rack = fonte_pontos.render(
+            "RACK 1",
+            False,
+            (255, 220, 120)
+        )
+
+        texto_rack = pygame.transform.scale(
+            texto_rack,
+            (texto_rack.get_width() * 3,
+            texto_rack.get_height() * 3)
+        )
+
+        tela.blit(
+            texto_rack,
+            (20, ALTURA - texto_rack.get_height() - 20)
+        )
+
+        pygame.display.update()
+        relogio.tick(60)
+
+        await asyncio.sleep(0)
+
+    pygame.quit()
+
+
+asyncio.run(main())
