@@ -98,6 +98,18 @@ async def main():
 
     fonte_mensagem = pygame.font.Font(None, 48)
 
+    fonte_creditos = pygame.font.Font(None, 18)
+
+    texto_creditos = fonte_creditos.render(
+        "SOLAR FOX (Atari 2600) | Unofficial Fan Remake by @leodavi3d | IFRJ 2026.2",
+        True,
+        (160, 160, 160)
+    )
+
+    posicao_creditos = texto_creditos.get_rect(
+        midbottom=(LARGURA // 2, ALTURA - 4)
+    )
+
     jogando = True
 
     while jogando:
@@ -330,6 +342,10 @@ async def main():
             texto_rack,
             (20, ALTURA - texto_rack.get_height() - 20)
         )
+
+        # Creditos exclusivos da versao Web
+        if sys.platform == "emscripten":
+            tela.blit(texto_creditos, posicao_creditos)
 
         pygame.display.update()
         relogio.tick(60)
